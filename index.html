@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#19140f" />
+    <meta
+      name="description"
+      content="Sohum Trivedi’s living room. Grab the remote, put a record on, or flip through my cooking list."
+    />
+    <title>Sohum Trivedi — On the couch</title>
+    <link
+      rel="preload"
+      href="art/hand.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="stylesheet" href="home.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <h1 class="sr">Sohum Trivedi</h1>
+    <main id="room">
+      <canvas
+        aria-label="Sohum’s living room. Drag to look, use the arrow keys to change channels, or open the guide."
+      ></canvas>
+      <div id="shade"></div>
+      <iframe
+        id="game"
+        hidden
+        title="Rail chase — swipe or use the arrow keys to play"
+      ></iframe>
+      <header>
+        <button id="about" aria-label="About Sohum Trivedi">
+          <span>sohum trivedi</span>
+          <svg aria-hidden="true" viewBox="0 0 188 18">
+            <path d="M4 13Q57 2 167 6Q192 7 172 10L147 13" stroke-width="2.5" />
+          </svg>
+        </button>
+        <button id="audio" aria-label="Play music">
+          <span id="now"></span><i></i><i></i><i></i><i></i>
+        </button>
+        <button id="guide">Guide</button>
+        <button id="back" hidden>Put down</button>
+      </header>
+      <a
+        id="inspiration"
+        href="https://www.sshridhar.xyz/"
+        target="_blank"
+        rel="noopener"
+        >inspired by sshridhar.xyz</a
+      >
+      <div id="hint" hidden></div>
+      <div id="caption" hidden>
+        <button data-action="prev" aria-label="Previous">←</button>
+        <span id="what" class="sr" aria-live="polite"></span>
+        <a id="source" target="_blank" rel="noopener" hidden
+          ><span id="print-title"></span><span id="print-credit"></span
+          ><svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            stroke-width="1.8"
+          >
+            <path
+              d="M14 4h6v6M20 4l-10 10M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"
+            /></svg
+        ></a>
+        <button data-action="next" aria-label="Next">→</button>
+      </div>
+      <dialog id="page">
+        <button id="close" aria-label="Close">×</button>
+        <section id="bio">
+          <h2>hey, i’m sohum.</h2>
+          <p>
+            I do post-training and evals research at AfterQuery. I study CS and
+            finance in Penn’s M&amp;T program.
+          </p>
+          <p>
+            I let the Falcons ruin my Sundays. The rest of the week I spend
+            explaining why all my identical jeans are different.
+          </p>
+          <footer>
+            <a href="mailto:sohumt@wharton.upenn.edu">Email</a
+            ><a href="https://github.com/sohumt123">GitHub ↗</a
+            ><a href="https://www.linkedin.com/in/sohumtrivedi/">LinkedIn ↗</a>
+          </footer>
+        </section>
+        <section id="menu">
+          <small>Sohum Trivedi</small>
+          <h2>On the couch</h2>
+          <p>
+            Drag or use WASD to look around. Tap the remote to turn on the TV.
+            Scroll or use the arrows to tune. Pick up the phone to run. Swipe or
+            use the arrows to move, jump and duck. Space pauses. Esc takes you
+            back.
+          </p>
+          <nav>
+            <button data-action="tv">Watch TV <span>01 – 06</span></button>
+            <button data-action="phone">
+              Pick up the phone <span>P</span>
+            </button>
+            <button data-action="vinyl">Put a record on <span>M</span></button>
+            <button data-action="style">Flip through the lookbook</button>
+            <button data-action="food">Things to cook</button>
+            <button data-action="coffee">Pull an espresso</button>
+            <button data-action="photos">Travel bucket list</button>
+            <button data-action="light">
+              Switch the lights <span>L</span>
+            </button>
+            <button data-action="work">About me</button>
+            <button data-action="reset">Recenter <span>Esc</span></button>
+          </nav>
+        </section>
+      </dialog>
+    </main>
+    <noscript>Turn on JavaScript to enter the room.</noscript>
+    <script src="audio.js"></script>
+    <script src="records.js"></script>
+    <script src="falcons.js"></script>
+    <script src="roll.js"></script>
+    <script src="anime.js"></script>
+    <script src="style.js"></script>
+    <script type="module">
+      import("./main.js").catch((error) => {
+        console.error(error);
+        document.querySelector("#room").innerHTML =
+          '<div id="unavailable"><p>This room needs WebGL 2 and a web server. Open the hosted page in a browser with hardware acceleration enabled.</p><a href="mailto:sohumt@wharton.upenn.edu">Email Sohum</a></div>';
+      });
+    </script>
+  </body>
+</html>
