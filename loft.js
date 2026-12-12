@@ -204,6 +204,7 @@ function architecture(g) {
   const plaster = mat(0xf3d2a7, {
     map: texture("art/grey_plaster_02.webp", 2.1, 1),
   });
+  plaster.name = "plaster";
   box(g, 0, 1.8, -1.31, 8.4, 3.6, 0.15, plaster);
   box(g, 4.12, 1.8, 2, 0.14, 3.6, 7, plaster);
   box(g, 0, 3.55, 1.9, 8.4, 0.08, 7, plaster);
@@ -219,25 +220,14 @@ function architecture(g) {
   );
   box(g, 0, 0.07, -1.21, 8.2, 0.14, 0.1, walnut);
   // Tall corner window and steel casements.
-  const win = group(g, -3.35, 0, -0.78);
+  const win = group(g, -3.35, 0, -0.58, "blinds");
+  win.name = "window";
   win.rotation.y = 0.68;
   box(win, 0, 0.2, 0, 2.1, 0.4, 0.14, walnut);
-  face(
-    win,
-    0,
-    1.89,
-    -0.061,
-    2.08,
-    3.18,
-    flat(0xb8dbff, texture("art/city.jpg")),
-  );
   for (let i = -2; i <= 2; i++)
     box(win, i * 0.51, 1.9, 0, 0.035, 3.23, 0.09, ink);
   for (const y of [0.44, 1.34, 2.38, 3.43])
     box(win, 0, y, 0, 2.09, 0.056, 0.1, ink);
-  for (let i = 0; i < 14; i++)
-    box(win, 0, 3.43 - 0.079 * i, 0.081, 2.1, 0.025, 0.116, oak).rotation.x =
-      0.55;
   box(win, 0, 0.42, 0, 2.23, 0.065, 0.4, oak);
   const side = group(g, -4, 1.8, 2);
   box(side, 0, 0, 0, 0.1, 3.6, 5.4, plaster);
@@ -441,12 +431,12 @@ function lights(g) {
     g.add(l);
     nodes.push([l, power]);
   }
-  return (on) => {
-    bulb.color.set(on ? 0xffffff : 0x61493d);
-    red.color.set(on ? 0xff591c : 0x642a10);
+  return (on, level = on ? 1 : 0) => {
+    bulb.color.set(on ? 0xffffff : 0xbcab99);
+    red.color.set(on ? 0xff591c : 0xb83f18);
     nodes
       .slice(0, 2)
-      .forEach(([l, power]) => (l.intensity = on ? power : 0.04));
+      .forEach(([l, power]) => (l.intensity = 0.04 + (power - 0.04) * level));
   };
 }
 function plant(g, x, z, size = 1) {
@@ -509,24 +499,27 @@ function cafe(g) {
   for (let i = -8; i <= 8; i++)
     box(m, i * 0.024, 0.08, 0.107, 0.011, 0.003, 0.208, black);
   cyl(m, 0, 0.272, 0.111, 0.067, 0.084, metal);
-  cyl(m, 0, 0.237, 0.111, 0.073, 0.017, ink);
-  cyl(m, 0, 0.222, 0.111, 0.016, 0.027, metal);
+  const handle = group(m, 0, 0.245, 0.111);
+  handle.userData.moving = true;
+  cyl(handle, 0, 0, 0, 0.07, 0.037, metal, 0.058);
+  cyl(handle, 0, 0.014, 0, 0.074, 0.012, ink);
+  cyl(handle, 0, -0.027, 0, 0.016, 0.023, metal);
   pipe(
-    m,
+    handle,
     [
-      [-0.046, 0.255, 0.12],
-      [-0.15, 0.255, 0.195],
-      [-0.241, 0.255, 0.28],
+      [-0.044, 0, 0.03],
+      [-0.119, 0, 0.095],
+      [-0.195, 0, 0.154],
     ],
-    0.013,
+    0.012,
     metal,
   );
   pipe(
-    m,
+    handle,
     [
-      [-0.132, 0.255, 0.187],
-      [-0.207, 0.255, 0.25],
-      [-0.3, 0.255, 0.33],
+      [-0.123, 0, 0.098],
+      [-0.196, 0, 0.155],
+      [-0.264, 0, 0.207],
     ],
     0.021,
     black,
@@ -544,6 +537,7 @@ function cafe(g) {
   for (const x of [-0.117, 0, 0.117])
     cyl(m, x, 0.537, -0.04, 0.039, 0.079, paper, 0.049);
   const cup = group(m, 0, 0.081, 0.116);
+  cup.userData.moving = true;
   cyl(cup, 0, 0.018, 0, 0.083, 0.014, paper, 0.069);
   cyl(cup, 0, 0.056, 0, 0.048, 0.074, paper, 0.034);
   ring(cup, 0.048, 0.063, 0, 0.021, 0.0065, paper);
@@ -568,7 +562,7 @@ function cafe(g) {
       ring(rack, 0.093, y + 0.22, 0, 0.083, 0.018, oak);
     }
   }
-  return { pour, crema };
+  return { machine: m, handle, cup, pour, crema };
 }
 export const tableHeight = 0.563;
 function table(g) {
@@ -635,8 +629,8 @@ export function buildRoom(scene) {
   const root = group(scene);
   architecture(root);
   sewing(root);
-  plant(root, -3.25, 0.291, 1.28);
-  plant(root, 3.18, 0.39, 0.9);
+  plant(root, -3.51, 0.32, 1.03);
+  plant(root, 3.57, 0.57, 0.83);
   const screen = stereo(root),
     deck = turntable(root),
     machine = cafe(root),
@@ -648,12 +642,16 @@ export function buildRoom(scene) {
   box(root, 0, 0.271, 3, 1.59, 0.297, 1.172, 0x56341c, 0.097);
   box(root, 0, 0.858, 3.388, 1.73, 0.947, 0.265, 0x55321b, 0.097);
   batch(root);
+  // The casements and blinds cast shadows through the opening in the plaster.
+  root.traverse((o) => {
+    if (o.material?.name === "plaster") o.castShadow = false;
+  });
   return { root, screen, ...deck, ...machine, light, ...objects };
 }
 
 // A small workbench by the window, to the left of the couch.
 function sewing(g) {
-  const bench = group(g, -3.377, 0, 1.89, "style");
+  const bench = group(g, -3.377, 0, 1.89, "denim");
   bench.rotation.y = 1.33;
   box(bench, 0, 0.746, 0, 1.46, 0.073, 0.693, oak, 0.018);
   for (const x of [-0.618, 0.618])
@@ -741,6 +739,7 @@ function sewing(g) {
       0.249 - Math.floor(i / 3) * 0.484,
       0.06,
     );
+    swatch.userData.action = "swatch" + i;
     swatch.rotation.z = i % 2 ? 0.064 : -0.083;
     box(swatch, 0, 0, 0, 0.37, 0.426, 0.008, paper);
     face(

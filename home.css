@@ -370,3 +370,36 @@ footer {
     margin-left: auto;
   }
 }
+#prompt {
+  position: fixed;
+  bottom: max(32px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(13px, 1.15vw, 16px);
+  font-weight: 500;
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  text-shadow:
+    0 1px 4px #130904,
+    0 0 14px #130904;
+}
+#prompt:not([hidden]) + #caption:not([hidden]) {
+  bottom: max(57px, env(safe-area-inset-bottom));
+}
+#prompt:has(+ #caption:not([hidden])) {
+  bottom: max(18px, env(safe-area-inset-bottom));
+}
+@media (max-height: 540px) {
+  #prompt {
+    bottom: 14px;
+  }
+  #prompt:not([hidden]) + #caption:not([hidden]) {
+    bottom: 30px;
+  }
+  #prompt:has(+ #caption:not([hidden])) {
+    bottom: 8px;
+  }
+}

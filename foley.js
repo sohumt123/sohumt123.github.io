@@ -37,7 +37,13 @@ function sound(start, length, f0, f1, volume, attack = 0.003, type = "noise") {
 }
 export function cue(id) {
   if (!begin()) return;
-  if (id === "paper") {
+  if (id === "grind") {
+    sound(0, 1.54, 102, 87, 0.028, 0.89, "sawtooth");
+    sound(0, 1.56, 1255, 643, 0.13, 1.12);
+  } else if (id === "tamp") {
+    sound(0.52, 0.25, 287, 101, 0.09, 0.018);
+    sound(1.91, 0.23, 750, 340, 0.07, 0.015);
+  } else if (id === "paper") {
     sound(0, 0.41, 700, 2600, 0.044, 0.075);
     sound(0.15, 0.34, 2700, 480, 0.046, 0.082);
   } else if (id === "coffee") {
@@ -52,4 +58,49 @@ export function cue(id) {
     sound(0, 0.039, 1090, 475, 0.095);
     sound(0.074, 0.044, 1640, 1260, 0.067);
   }
+}
+
+// Rain on the sill plus the low rumble of tires passing below the window.
+let weather;
+export function street(open) {
+  if (!begin()) return;
+  const now = ctx.currentTime;
+  if (weather) {
+    weather.gain.gain.setTargetAtTime(0, now, 0.22);
+    for (const src of weather.sources) src.stop(now + 1.5);
+    clearTimeout(weather.timer);
+    weather = null;
+  }
+  if (!open) return;
+  const gain = ctx.createGain();
+  gain.connect(ctx.destination);
+  gain.gain.value = 0;
+  gain.gain.setTargetAtTime(1, now, 0.52);
+  weather = { gain, sources: [] };
+  function layer(freq, rate, level) {
+    const src = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      volume = ctx.createGain();
+    src.buffer = noise;
+    src.loop = true;
+    src.playbackRate.value = rate;
+    filter.type = "lowpass";
+    filter.frequency.value = freq;
+    volume.gain.value = level;
+    src.connect(filter).connect(volume).connect(gain);
+    src.start(now, Math.random() * 3);
+    weather.sources.push(src);
+    return volume.gain;
+  }
+  layer(3200, 1, 0.038);
+  layer(820, 0.73, 0.085);
+  layer(130, 0.39, 0.13);
+  const tires = layer(490, 0.57, 0);
+  function driveBy() {
+    const t = ctx.currentTime;
+    tires.linearRampToValueAtTime(0.11, t + 1.9);
+    tires.exponentialRampToValueAtTime(0.0001, t + 5);
+    weather.timer = setTimeout(driveBy, 7000 + Math.random() * 9800);
+  }
+  driveBy();
 }

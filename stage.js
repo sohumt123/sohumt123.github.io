@@ -17,6 +17,10 @@ import {
   texture,
   paint,
 } from "./geometry.js";
+import { buildEspresso } from "./espresso.js";
+import { buildCrate } from "./crate.js";
+import { details } from "./objects.js";
+import { buildWeather } from "./window.js";
 import { buildRoom } from "./loft.js";
 import { hand, remote } from "./hands.js";
 const $ = (q) => document.querySelector(q);
@@ -57,6 +61,9 @@ sun.shadow.bias = -0.00015;
 sun.shadow.radius = 3;
 scene.add(sun, fill);
 const room = buildRoom(scene);
+const coffee = buildEspresso(room),
+  objects = details(room),
+  crate = buildCrate(room);
 const stack = group(camera, 0, 0, -0.31, "food");
 for (let i = 2; i > 0; i--) {
   const card = face(
@@ -92,32 +99,26 @@ const device = group(phone),
   grasp = hand(phone, true);
 box(device, 0, 0, 0, 0.093, 0.185, 0.011, metal, 0.005);
 box(device, 0, 0, 0.0025, 0.092, 0.184, 0.009, black, 0.004);
-const lock = face(
-  device,
-  0,
-  0,
-  0.0076,
-  0.085,
-  0.172,
-  flat(
-    0xffffff,
-    paint(330, 640, (c) => {
-      const g = c.createLinearGradient(25, 0, 290, 640);
-      g.addColorStop(0, "#243e72");
-      g.addColorStop(0.59, "#fa4c1c");
-      g.addColorStop(1, "#321c37");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 330, 640);
-      c.textAlign = "center";
-      c.fillStyle = "white";
-      c.font = "bold 90px Arial";
-      c.fillText("10:09", 165, 155);
-      c.font = "42px Arial";
-      c.fillText("▶", 165, 348);
-      c.fillRect(104, 603, 122, 6);
-    }),
-  ),
-);
+const lockMap = paint(330, 640, () => {});
+const lock = face(device, 0, 0, 0.0076, 0.085, 0.172, flat(0xffffff, lockMap));
+const weather = buildWeather(room, scene, gl, sun, fill, (time) => {
+  const c = lockMap.image.getContext("2d");
+  const g = c.createLinearGradient(25, 0, 290, 640);
+  g.addColorStop(0, "#243e72");
+  g.addColorStop(0.59, "#fa4c1c");
+  g.addColorStop(1, "#321c37");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 330, 640);
+  c.textAlign = "center";
+  c.fillStyle = "white";
+  c.font = "bold 90px Arial";
+  c.fillText(time, 165, 155);
+  c.font = "42px Arial";
+  c.fillText("▶", 165, 348);
+  c.fillRect(104, 603, 122, 6);
+
+  lockMap.needsUpdate = true;
+});
 const cellShadow = shade(scene, tablePos.x, 0.565, tablePos.z, 0.186, 0.263);
 const knees = group(scene, 0, 0, 3.035);
 for (const side of [-1, 1]) {
@@ -138,19 +139,23 @@ let yaw = 0,
   p = 0,
   goal = 0,
   press = 0,
-  light = true,
   zoom = 0,
   zoomTarget = 0;
 const views = {
+  blinds: [-2.49, 2.22, 0.49, -3.35, 2.11, -0.58],
+  denim: objects.denimView,
+  ipod: objects.ipodView,
+  crate: crate.view,
+  clock: [-1.376, 1.303, -0.088, -1.435, 1.18, -0.625],
   food: [0.32, 1.266, 1.86, 0.315, 0.535, 1.57],
   vinyl: [-1.94, 1.67, 0.23, -2.22, 0.9, -0.4],
-  coffee: [2.52, 1.442, 0.47, 2.53, 1.19, -0.46],
+  coffee: coffee.view,
   style: [-0.48, 1.125, 1.883, -0.489, 0.61, 1.745],
   work: [-0.62, 1.191, 1.61, -0.67, 0.603, 1.34],
   photos: [-0.91, 1.775, 1.296, -1.4, 1.93, -1.2],
   tv: [0, 1.288, 1.61, 0, 1.288, -0.63],
 };
-let W, H, narrow;
+let W, H, narrow, transition;
 function resize() {
   W = innerWidth;
   H = innerHeight;
@@ -221,12 +226,17 @@ function pose(t, dt) {
   const wide = T.MathUtils.clamp(67 + (0.98 - W / H) * 23, 62, 82);
   const film = (2 * Math.atan(Math.max(0.38, (0.588 * H) / W)) * 180) / pi;
   const album = (2 * Math.atan(Math.max(0.432, (0.51 * H) / W)) * 180) / pi;
-  const f =
+  let f =
     focus === "tv"
       ? wide + (film - wide) * z
       : focus === "style"
         ? wide + (album - wide) * z
         : wide;
+  if (transition) {
+    transition.t = Math.min(1, transition.t + dt * 1.55);
+    transition.k = ease(0, 1, transition.t);
+    f = T.MathUtils.lerp(transition.fov, f, transition.k);
+  }
   if (f !== camera.fov) {
     camera.fov = f;
     camera.updateProjectionMatrix();
@@ -261,6 +271,11 @@ function pose(t, dt) {
       new T.Matrix4().lookAt(pos, V(a, b, c), V(0, 1, 0)),
     );
     camera.quaternion.slerp(q, z);
+  }
+  if (transition) {
+    camera.position.lerp(transition.pos, 1 - transition.k);
+    camera.quaternion.slerp(transition.q, 1 - transition.k);
+    if (transition.t === 1) transition = null;
   }
   const k = Math.tan((camera.fov * pi) / 360),
     hx = (k * W) / H;
@@ -353,9 +368,13 @@ function pose(t, dt) {
 }
 const ray = new T.Raycaster(),
   pointer = new T.Vector2();
-function hit(x, y) {
+function rayAt(x, y) {
   pointer.set((x / W) * 2 - 1, 1 - (y / H) * 2);
   ray.setFromCamera(pointer, camera);
+  return ray;
+}
+function hit(x, y) {
+  rayAt(x, y);
   for (const h of ray.intersectObjects(
     [room.root, phone, controller.body, stack, picture],
     true,
@@ -368,6 +387,11 @@ function hit(x, y) {
         break;
       }
     if (!seen) continue;
+    if (zoomTarget && focus === "ipod" && h.object === objects.controls) {
+      if (h.uv.x < 0.3) return "ipodPrev";
+      if (h.uv.x > 0.7) return "ipodNext";
+      if (h.uv.y > 0.7) return "ipodMenu";
+    }
     if (
       zoomTarget &&
       focus === "style" &&
@@ -387,14 +411,49 @@ let drag,
 canvas.addEventListener("pointerdown", (e) => {
   drag = { x: e.clientX, y: e.clientY, yaw: targetYaw, pitch: targetPitch };
   canvas.setPointerCapture(e.pointerId);
+  if (zoomTarget && focus === "coffee")
+    drag.moved = coffee.draw(rayAt(e.clientX, e.clientY), true);
+  if (!zoomTarget && !goal)
+    drag.blinds = hit(e.clientX, e.clientY) === "blinds";
 });
 canvas.onpointercancel = () => (drag = null);
 canvas.onpointermove = (e) => {
   if (goal) return;
+  if (
+    drag?.blinds &&
+    !drag.pulled &&
+    Math.abs(e.clientY - drag.y) > 18 &&
+    Math.abs(e.clientX - drag.x) < 18
+  ) {
+    targetPitch = drag.pitch;
+    targetYaw = drag.yaw;
+    drag.moved = drag.pulled = true;
+    window.act("blinds");
+    return;
+  }
   if (zoomTarget) {
-    if (drag && Math.abs(e.clientX - drag.x) > 35 && !drag.moved) {
+    if (
+      focus === "blinds" &&
+      drag &&
+      !drag.moved &&
+      Math.abs(e.clientY - drag.y) > 25
+    ) {
       drag.moved = true;
-      window.act(e.clientX > drag.x ? "prev" : "next");
+      weather.toggle();
+      return;
+    }
+    if (focus === "coffee" && drag) {
+      if (coffee.draw(rayAt(e.clientX, e.clientY), false)) drag.moved = true;
+      return;
+    }
+    if (["coffee", "blinds", "clock", "denim"].includes(focus)) return;
+    if (!drag) return;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    const delta = focus === "crate" && Math.abs(dy) > Math.abs(dx) ? dy : dx;
+    if (Math.abs(delta) > 35 && !drag.moved) {
+      drag.moved = true;
+      window.act(delta > 0 ? "prev" : "next");
     }
     return;
   }
@@ -430,9 +489,10 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointerleave = () => window.hint?.("");
 let wheelAt = 0;
-canvas.addEventListener(
+window.addEventListener(
   "wheel",
   (e) => {
+    if (e.ctrlKey || goal || $("#page").open) return;
     e.preventDefault();
     if (Math.abs(e.deltaY) > 3 && performance.now() - wheelAt > 395) {
       wheelAt = performance.now();
@@ -441,7 +501,7 @@ canvas.addEventListener(
   },
   { passive: false },
 );
-let brewTime = -10;
+
 export const pov = {
   picture(map, ratio, dir) {
     photoRatio = ratio;
@@ -477,6 +537,14 @@ export const pov = {
     }
   },
   zoom(name) {
+    if (name && zoom > 0 && focus !== name) {
+      transition = {
+        pos: camera.position.clone(),
+        q: camera.quaternion.clone(),
+        fov: camera.fov,
+        t: 0,
+      };
+    }
     if (name) focus = name;
     zoomTarget = name ? 1 : 0;
     resize();
@@ -488,16 +556,10 @@ export const pov = {
   press() {
     press = 1;
   },
-  lamp() {
-    light = !light;
-    room.light(light);
-    fill.intensity = light ? 0.81 : 0.32;
-    sun.intensity = light ? 1.4 : 0.43;
-    scene.environmentIntensity = light ? 0.265 : 0.13;
-  },
-  pour() {
-    brewTime = performance.now() / 1000;
-  },
+  weather,
+  objects,
+  crate,
+  coffee,
   room,
 };
 function draw(now) {
@@ -508,10 +570,10 @@ function draw(now) {
   }
   const dt = Math.min(0.085, t - last);
   last = t;
+  coffee.update(t, dt);
+  crate.update(t, dt, zoomTarget && focus === "crate");
   pose(t, dt);
-  const b = t - brewTime;
-  room.pour.visible = b > 0.55 && b < 4;
-  room.crema.scale.x = room.crema.scale.z = T.MathUtils.clamp(b / 3.9, 0.08, 1);
+  weather.update(t, dt);
   room.steam(t);
   window.animateMedia?.(t);
   if (firstFrame) {

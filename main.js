@@ -12,10 +12,15 @@ let mode = "",
   piece = 0,
   dish = 0;
 const actions = {
+  blinds: "Pull the blinds",
+  denim: "Sewing corner",
+  clock: "Local time",
+  ipod: "iPod",
+  crate: "Dig through records",
   light: "Switch the lights",
   work: "About Sohum",
   tv: "Lean in",
-  coffee: "Pull an espresso",
+  coffee: "Make a latte",
   food: "Things to cook",
   photos: "Travel bucket list",
   phone: "Pick up the phone",
@@ -35,10 +40,11 @@ function tune(dir) {
 function describe(title, detail, url) {
   const source = $("#source");
   const text = [title, detail].filter(Boolean).join(" · ");
-  const print = mode === "food" || mode === "photos";
+  const print = ["food", "photos", "crate"].includes(mode);
   source.classList.toggle("print", print);
   $("#print-title").textContent = print ? title : "";
-  $("#print-credit").textContent = mode === "food" ? "by " + detail : "";
+  $("#print-credit").textContent =
+    mode === "food" ? "by " + detail : mode === "crate" ? detail : "";
   $("#what").textContent = text;
   source.hidden = !url;
   if (url) {
@@ -47,19 +53,27 @@ function describe(title, detail, url) {
     source.setAttribute("aria-label", "Source for " + text);
   }
 }
+const { weather, objects, crate } = pov;
+function prompt(text) {
+  const tip = $("#prompt");
+  if (tip.textContent !== text) tip.textContent = text;
+  tip.hidden = !text;
+}
 function update() {
   const { station, side, photo, off } = media.state(),
     song = records[side],
     item = looks[piece],
     food = media.foods[dish],
     ch = media.channels[station];
+  objects.update(song, media.play());
+  prompt(mode === "coffee" ? pov.coffee.prompt : "");
   $("#inspiration").hidden = !!mode;
   $("#guide").hidden = !!mode;
   back.hidden = !mode;
   back.textContent = mode === "phone" ? "Put down" : "Back";
-  caption.hidden = !mode || mode === "phone";
-  for (const b of caption.querySelectorAll("button"))
-    b.hidden = mode === "coffee";
+  caption.hidden =
+    !mode || ["phone", "denim", "clock", "blinds", "coffee"].includes(mode);
+
   if (mode === "tv") {
     const { playingClip } = media.state();
     const highlight = station === 0 && window.falcons[playingClip];
@@ -70,11 +84,18 @@ function update() {
     const { place, credit, url } = media.photos[photo];
     describe(place, credit, url);
   }
-  if (mode === "vinyl")
+  if (mode === "crate") {
+    const lp = records[crate.index];
+    describe(lp.title, lp.artist, lp.url);
+    prompt("Swipe to dig · Tap the sleeve to play");
+  }
+  if (mode === "denim") prompt("Tap the swatches for the lookbook");
+  if (mode === "clock" && !weather.automatic)
+    prompt("Tap the clock for automatic lighting");
+  if (mode === "vinyl" || mode === "ipod")
     describe(song.artist, song.title + " · Apple Music", song.url);
   if (mode === "style") describe(item.brand, item.name, item.url);
   if (mode === "food") describe(food.name, food.credit, food.url);
-  if (mode === "coffee") describe("Double espresso", "One for the road");
 }
 function leave() {
   if (page.open) {
@@ -85,6 +106,7 @@ function leave() {
     pov.reset();
     return;
   }
+  if (mode === "coffee") pov.coffee.leave();
   if (mode === "phone") pov.phone(false);
   else pov.zoom("");
   mode = "";
@@ -98,14 +120,28 @@ function sheet(id) {
   page.showModal();
   page.scrollTop = 0;
 }
+function canonical(id) {
+  if (id?.startsWith("ipod")) return "ipod";
+
+  return id;
+}
 function act(id) {
+  if (id?.startsWith("swatch")) {
+    piece = Number(id.slice(-1));
+    media.spread(piece);
+    id = "style";
+  }
+  id = canonical(id);
   hint.hidden = true;
   if (!id) return;
   if (page.open) page.close();
   if (id === "light") {
     cue(id);
-    return pov.lamp();
+    weather.lamp();
+    return update();
   }
+  if (id === "rain" || (mode === "blinds" && id === "blinds"))
+    return weather.toggle();
   if (id === "work") return sheet("bio");
   if (id === "reset") return pov.reset();
   if (id === "stereo") return media.toggle();
@@ -116,7 +152,12 @@ function act(id) {
   if (id.startsWith("key")) return media.tune(Number(id.slice(-1)));
   if (["remote", "next", "prev"].includes(id)) {
     const dir = id === "prev" ? -1 : 1;
-    if (mode === "vinyl") media.start(media.state().side + dir);
+    if (["coffee", "denim", "clock", "blinds"].includes(mode)) return;
+    if (mode === "crate") {
+      cue("paper");
+      crate.flip(dir);
+    } else if (mode === "vinyl" || mode === "ipod")
+      media.start(media.state().side + dir);
     else if (mode === "style") {
       piece = media.wrap(piece + dir, looks.length);
       media.spread(piece, dir);
@@ -138,7 +179,7 @@ function act(id) {
     id = "photos";
   } else if (id === "photos") media.photoChange(media.state().photo);
   mode = id;
-  if (id === "phone" || id === "coffee") cue(id);
+  if (id === "phone") cue(id);
 
   if (id === "phone") {
     if (media.state().off) media.power();
@@ -146,23 +187,29 @@ function act(id) {
   } else {
     if (id === "vinyl" && !media.play()) media.start();
     if (id === "tv" && media.state().off) media.power();
-    if (id === "coffee") pov.pour();
+    if (id === "coffee") pov.coffee.enter();
+    if (id === "blinds") weather.toggle();
     pov.zoom(id);
   }
   update();
 }
 window.hint = (id, x, y) => {
+  id = canonical(id);
   hint.hidden = !id || !!mode;
   if (hint.hidden) return;
-  hint.textContent = /^photo[0-3]$/.test(id)
-    ? actions.photos + " · " + media.photos[Number(id.slice(-1))].place
-    : id.startsWith("key")
-      ? media.channels[+id.slice(-1)].name
-      : id === "tv" && media.state().off
-        ? "Turn on"
-        : id === "remote" && media.state().off
-          ? "Wake TV"
-          : actions[id];
+  hint.textContent = id.startsWith("swatch")
+    ? looks[+id.slice(-1)].brand
+    : id === "blinds" && weather.raining
+      ? "Lower the blinds"
+      : /^photo[0-3]$/.test(id)
+        ? actions.photos + " · " + media.photos[Number(id.slice(-1))].place
+        : id.startsWith("key")
+          ? media.channels[+id.slice(-1)].name
+          : id === "tv" && media.state().off
+            ? "Turn on"
+            : id === "remote" && media.state().off
+              ? "Wake TV"
+              : actions[id];
   hint.style.left = Math.min(innerWidth - hint.offsetWidth - 8, x + 14) + "px";
   hint.style.top = Math.max(y - 40, 6) + "px";
 };
@@ -170,6 +217,39 @@ window.inspectObject = (id) => {
   if (mode === "phone") {
     leave();
     return;
+  }
+  if (mode === "blinds" && id === "blinds") return weather.toggle();
+  if (mode === "clock" && id === "clock") {
+    if (!weather.automatic) {
+      weather.auto();
+      return update();
+    }
+    return leave();
+  }
+  if (
+    mode === "denim" &&
+    (id === "style" || id === "denim" || id.startsWith("swatch"))
+  ) {
+    if (id.startsWith("swatch")) {
+      piece = Number(id.slice(-1));
+      media.spread(piece);
+    }
+    mode = "style";
+    pov.zoom(mode);
+    return update();
+  }
+  if (mode === "crate") {
+    if (id === "crate") {
+      crate.select();
+      media.start(crate.index);
+      return update();
+    }
+  }
+  if (mode === "ipod") {
+    if (id === "ipodNext" || id === "ipodPrev")
+      return act(id === "ipodNext" ? "next" : "prev");
+    if (id === "ipodMenu") return leave();
+    if (id === "ipod") return media.toggle();
   }
   if (mode === "vinyl" && id === "vinyl") {
     media.toggle();
@@ -187,9 +267,8 @@ window.inspectObject = (id) => {
     act("next");
     return;
   }
-  if (mode === "coffee" && id === "coffee") {
-    cue(id);
-    pov.pour();
+  if (mode === "coffee") {
+    if (!pov.coffee.tap(id)) leave();
     return;
   }
   if (
@@ -201,7 +280,7 @@ window.inspectObject = (id) => {
   }
   leave();
 };
-Object.assign(window, { act, update });
+Object.assign(window, { act, update, showStep: prompt });
 $("#guide").onclick = () => sheet("menu");
 $("#about").onclick = () => sheet("bio");
 $("#audio").onclick = () => media.toggle();
@@ -219,11 +298,21 @@ function keys(e) {
     leave();
     return;
   }
+  if (key === "r" && !e.repeat && mode !== "phone") return act("rain");
   if (key === "m") return media.toggle();
   if (key === "l") return act("light");
   if (key === "p" && !mode) return act("phone");
   if (/^[1-6]$/.test(key)) return media.tune(Number(key) - 1);
   if (mode === "phone") return;
+  if (
+    (key === " " || key === "Enter") &&
+    !["BUTTON", "A"].includes(e.target.tagName) &&
+    ["crate", "coffee", "clock", "blinds", "denim", "ipod"].includes(mode)
+  ) {
+    e.preventDefault();
+    if (!e.repeat) window.inspectObject(mode);
+    return;
+  }
   if (key === " " && e.target.tagName !== "BUTTON") {
     e.preventDefault();
     if (mode === "vinyl") media.toggle();
