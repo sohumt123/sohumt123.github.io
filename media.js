@@ -1,3 +1,4 @@
+import { track } from "./analytics.js";
 import { cue } from "./foley.js";
 import { pov } from "./stage.js";
 import { texture, paint, pi } from "./geometry.js";
@@ -150,10 +151,15 @@ export function musicUI() {
   rendered = side;
   window.update?.();
 }
-export function start(i = side) {
+let pendingRecord;
+export function start(i = side, automatic = false) {
   Ambience.stop();
   side = wrap(i, records.length);
-  if (audio.src !== records[side].preview) audio.src = records[side].preview;
+  const song = records[side];
+  if (audio.src !== song.preview || audio.paused || audio.ended) {
+    pendingRecord = { song, automatic };
+  }
+  if (audio.src !== song.preview) audio.src = song.preview;
   audio.play().catch((e) => {
     if (audio.error && e.name !== "AbortError") {
       Ambience.play();
@@ -169,8 +175,26 @@ export function toggle() {
     musicUI();
   } else start();
 }
-audio.onended = () => start(side + 1);
-audio.onplaying = audio.onpause = musicUI;
+audio.onended = () => start(side + 1, true);
+audio.onpause = musicUI;
+audio.onplaying = () => {
+  musicUI();
+  if (!pendingRecord || audio.currentSrc !== pendingRecord.song.preview) return;
+  const { song, automatic } = pendingRecord;
+  pendingRecord = null;
+  if (!document.hidden)
+    track("record-play", {
+      artist: song.artist,
+      title: song.title,
+      source: automatic ? "Autoplay" : "Selected",
+    });
+};
+let channelReported = false;
+function watched() {
+  if (channelReported || document.hidden) return;
+  channelReported = true;
+  track("channel-watch", { channel: channels[station].name });
+}
 function makeClip(src) {
   const v = document.createElement("video");
   v.crossOrigin = "anonymous";
@@ -202,6 +226,7 @@ function roll(i) {
   playingClip = i;
   window.update?.();
   v.onplaying = () => {
+    if (!opening && v === live) watched();
     lost = 0;
     if (list.length && !buffer) buffer = makeClip(list[(i + 1) % list.length]);
   };
@@ -229,6 +254,7 @@ function roll(i) {
 export function tune(i) {
   cue("remote");
   const waking = off;
+  channelReported = false;
   clear();
   off = false;
   station = waking ? 0 : wrap(i, channels.length);
@@ -239,7 +265,10 @@ export function tune(i) {
   playingClip = 0;
   if (waking) roll(-1);
   else if (channels[station].urls.length) roll(0);
-  if (station === 5 && !play()) start();
+  if (station === 5) {
+    watched();
+    if (!play()) start();
+  }
   window.update?.();
 }
 export function power() {

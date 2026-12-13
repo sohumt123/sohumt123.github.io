@@ -292,7 +292,10 @@ function reset() {
 let last = 0,
   raf;
 function switchMode(to) {
-  if (to === "run" && mode !== "pause") reset();
+  if (to === "run" && mode !== "pause") {
+    reset();
+    window.frameElement?.dispatchEvent(new Event("run-start"));
+  }
   mode = to;
   for (const [id, key] of [
     ["pauseScreen", "pause"],

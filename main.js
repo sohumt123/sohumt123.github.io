@@ -1,3 +1,4 @@
+import { track } from "./analytics.js";
 import { cue } from "./foley.js";
 import { pov } from "./stage.js";
 import * as media from "./media.js";
@@ -97,6 +98,22 @@ function update() {
   if (mode === "style") describe(item.brand, item.name, item.url);
   if (mode === "food") describe(food.name, food.credit, food.url);
 }
+// Called only when the visitor opens or changes an item, never on media refresh.
+function browse() {
+  if (mode === "photos")
+    track("travel-view", { place: media.photos[media.state().photo].place });
+  if (mode === "food") track("dish-view", { dish: media.foods[dish].name });
+  if (mode === "style")
+    track("lookbook-view", {
+      brand: looks[piece].brand,
+      item: looks[piece].name,
+    });
+  if (mode === "crate")
+    track("sleeve-view", {
+      title: records[crate.index].title,
+      artist: records[crate.index].artist,
+    });
+}
 function leave() {
   if (page.open) {
     page.close();
@@ -114,6 +131,7 @@ function leave() {
   update();
 }
 function sheet(id) {
+  track("room-open", { object: id === "bio" ? "About" : "Guide" });
   hint.hidden = true;
   $("#bio").hidden = id !== "bio";
   $("#menu").hidden = id !== "menu";
@@ -144,12 +162,19 @@ function act(id) {
     return weather.toggle();
   if (id === "work") return sheet("bio");
   if (id === "reset") return pov.reset();
-  if (id === "stereo") return media.toggle();
+  if (id === "stereo") {
+    track("room-open", { object: "Speakers" });
+    return media.toggle();
+  }
   if (id === "power") {
+    track("tv-power", { state: media.state().off ? "on" : "off" });
     media.power();
     return update();
   }
-  if (id.startsWith("key")) return media.tune(Number(id.slice(-1)));
+  if (id.startsWith("key")) {
+    track("room-open", { object: "Channel shortcut" });
+    return media.tune(Number(id.slice(-1)));
+  }
   if (["remote", "next", "prev"].includes(id)) {
     const dir = id === "prev" ? -1 : 1;
     if (["coffee", "denim", "clock", "blinds"].includes(mode)) return;
@@ -167,6 +192,7 @@ function act(id) {
     } else if (mode === "photos")
       media.photoChange(media.state().photo + dir, dir);
     else tune(dir);
+    browse();
     update();
     return;
   }
@@ -179,6 +205,8 @@ function act(id) {
     id = "photos";
   } else if (id === "photos") media.photoChange(media.state().photo);
   mode = id;
+  track("room-open", { object: actions[mode] || mode });
+  browse();
   if (id === "phone") cue(id);
 
   if (id === "phone") {
@@ -235,6 +263,7 @@ window.inspectObject = (id) => {
       media.spread(piece);
     }
     mode = "style";
+    browse();
     pov.zoom(mode);
     return update();
   }
@@ -284,6 +313,9 @@ Object.assign(window, { act, update, showStep: prompt });
 $("#guide").onclick = () => sheet("menu");
 $("#about").onclick = () => sheet("bio");
 $("#audio").onclick = () => media.toggle();
+$("#source").addEventListener("click", () =>
+  track("source-click", { section: mode }),
+);
 $("#close").onclick = back.onclick = leave;
 page.onclick = (e) => {
   if (e.target === page) page.close();

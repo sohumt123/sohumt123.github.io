@@ -1,3 +1,4 @@
+import { track } from "./analytics.js";
 import * as T from "./vendor/three.module.js";
 import {
   V,
@@ -112,6 +113,8 @@ export function buildEspresso({ machine, handle, cup, crema, pour }) {
     step = i;
     time = 0;
     if (active) window.showStep?.(prompts[i]);
+    const stage = { 1: "Grind", 3: "Tamp", 5: "Pull shot", 7: "Latte art" }[i];
+    if (active && stage) track("coffee-step", { stage });
   }
   function reset() {
     pour.visible =

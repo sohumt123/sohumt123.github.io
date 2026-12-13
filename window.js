@@ -1,3 +1,4 @@
+import { track } from "./analytics.js";
 import * as T from "./vendor/three.module.js";
 import {
   box,
@@ -205,6 +206,7 @@ export function buildWeather(room, scene, gl, sun, fill, phone) {
   }
   function toggle() {
     raining = !raining;
+    track("rain", { state: raining ? "on" : "off" });
     cue("switch");
     street(raining);
     lamps();
@@ -249,10 +251,12 @@ export function buildWeather(room, scene, gl, sun, fill, phone) {
     update,
     lamp() {
       manual = !light;
+      track("lights", { state: manual ? "on" : "off" });
       lamps();
     },
     auto() {
       manual = undefined;
+      track("lights", { state: "auto" });
       lamps();
     },
     get raining() {
